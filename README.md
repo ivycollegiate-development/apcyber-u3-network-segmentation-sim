@@ -12,9 +12,9 @@ You are a network security engineer for **ICA Taiwan — Tan Tzu Campus**. The c
 - Web server (public) — 10.10.10.10
 - Email server (public) — 10.10.10.11
 - File server (private) — 10.10.10.20
-- 20 employee PCs — 10.10.10.100–119
-- 10 IoT cameras — 10.10.10.200–209
-- Guest Wi-Fi clients — 10.10.10.150–169
+- 20 employee PCs — 10.10.10.101–120
+- 10 IoT cameras — 10.10.10.201–210
+- Guest Wi-Fi clients — 10.10.10.151–170
 - Core switch (L3) — 10.10.10.1
 - Firewall (WAN) — 10.10.10.254
 
@@ -64,11 +64,11 @@ python3 seg_sim.py
 > status                        # Show current network state (VLANs, ports, routes, FW rules)
 > create_vlan <id> <name> <cidr>   # e.g., create_vlan 20 STAFF 10.10.20.0/24
 > assign_access <port> <vlan_id>   # e.g., assign_access eth1 20
-> assign_trunk <port> <vlan_ids>   # e.g., assign_trunk eth0 "10,20,30,40,50,60"
+> assign_trunk <port> <vlan_ids>   # e.g., assign_trunk eth_fw_lan "10,20,30,40,50,60" (never trunk eth0)
 > enable_routing                  # Enable inter-VLAN routing on core switch
 > fw_rule <src_vlan> <dst_vlan> <proto> <port> <action>  # e.g., fw_rule STAFF DMZ tcp 80 allow
-> verify_ping <src_ip> <dst_ip>    # Test connectivity
-> verify_port <src_ip> <dst_ip> <port>  # Test specific port
+> verify_ping <src_ip> <dst_ip> [PASS|FAIL] [CHECK_ID]  # e.g., verify_ping 10.10.20.100 10.10.50.200 FAIL FW-005
+> verify_port <src_ip> <dst_ip> <port> [PASS|FAIL] [CHECK_ID]  # e.g., verify_port 10.10.50.200 8.8.8.8 53 FAIL FW-007
 > save_log                        # Write segmentation_log.csv
 > exit                            # Quit (auto-saves)
 ```
@@ -79,10 +79,10 @@ python3 seg_sim.py
 |----------|--------------|-----------------|----------------|
 | **VLAN-001** | All 6 VLANs created with correct CIDRs | `status` shows 6 VLANs | Foundation of segmentation |
 | **VLAN-002** | Access ports assigned correctly | Staff PCs in VLAN 20, IoT in VLAN 50, etc. | Devices in right broadcast domain |
-| **VLAN-003** | Trunk port carries all VLAN tags | `eth0` trunk has all 6 VLANs | Inter-switch / FW connectivity |
+| **VLAN-003** | Trunk port carries all VLAN tags | `eth_fw_lan` trunk has all 6 VLANs (`eth0` stays in VLAN 10) | Inter-switch / FW connectivity |
 | **ROUTE-001** | Inter-VLAN routing enabled | Core switch has L3 interfaces for all VLANs | Traffic can cross VLANs (if FW allows) |
 | **FW-001** | DMZ → Internet (80, 443, 25, 587) **ALLOW** | Web/email servers reachable from WAN | Public services work |
-| **FW-002** | DMZ → SERVERS, STAFF, IOT **DENY** | No lateral movement from compromised DMZ | Containment |
+| **FW-002** | DMZ → SERVERS, STAFF, IOT, GUEST **DENY** | No lateral movement from compromised DMZ | Containment |
 | **FW-003** | STAFF → DMZ (80, 443) **ALLOW** | Employees access web/email | Business function |
 | **FW-004** | STAFF → SERVERS (445, 2049) **ALLOW** | File server access (SMB/NFS) | Business function |
 | **FW-005** | STAFF → IOT **DENY** | No access to cameras from PCs | IoT isolation |
@@ -94,9 +94,9 @@ python3 seg_sim.py
 
 **Every `verify_ping` and `verify_port` must be intentional.** Your job is not to just run commands — it's to prove the segmentation works *and* document what fails when you test the "deny" rules.
 
-- A **DENY** rule that you test and *fails* (traffic blocked) = **PASS** (the rule works)
-- An **ALLOW** rule that you test and *succeeds* (traffic passes) = **PASS**
-- Any other result = **FAIL** — fix the rule or the routing
+- For a **DENY** rule, pass `FAIL` as the expected argument and the Check ID, e.g. `verify_ping 10.10.20.100 10.10.50.200 FAIL FW-005`. Actual `FAIL` (traffic blocked) means the rule works — the log records both as FAIL.
+- For an **ALLOW** rule, pass `PASS`, e.g. `verify_port 10.10.30.10 8.8.8.8 80 PASS FW-001`.
+- Any mismatch between expected and actual = a real failure — fix the rule or the routing.
 
 ## What You Hand In
 

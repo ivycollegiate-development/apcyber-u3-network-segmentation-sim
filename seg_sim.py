@@ -111,7 +111,8 @@ class NetworkSimulator:
         try:
             addr = ipaddress.IPv4Address(ip)
             for vlan in self.vlans.values():
-                if addr in ipaddress.IPv4Network(vlan.cidr, strict=False):
+                net = ipaddress.IPv4Network(vlan.cidr, strict=False)
+                if addr == net.network_address + 1:   # gateway only
                     return vlan.name
         except ValueError:
             pass
@@ -142,8 +143,8 @@ Network Segmentation Simulator — Commands
   enable_routing                  Enable inter-VLAN routing (creates SVIs)
   fw_rule <src> <dst> <proto> <port> <action>
                                   Add firewall rule (e.g., fw_rule STAFF DMZ tcp 80 allow)
-  verify_ping <src_ip> <dst_ip>   Test ICMP connectivity
-  verify_port <src_ip> <dst_ip> <port>  Test TCP/UDP port connectivity
+  verify_ping <src_ip> <dst_ip> [PASS|FAIL] [CHECK_ID]  Test ICMP connectivity
+  verify_port <src_ip> <dst_ip> <port> [PASS|FAIL] [CHECK_ID]  Test TCP port connectivity
   save_log                        Write segmentation_log.csv
   exit                            Quit (auto-saves log)
 
@@ -202,7 +203,11 @@ Actions: allow, deny
 
         # Calculate gateway IP (first usable in CIDR)
         import ipaddress
-        net = ipaddress.IPv4Network(cidr, strict=False)
+        try:
+            net = ipaddress.IPv4Network(cidr, strict=False)
+        except ValueError as exc:
+            print(f"Error: Invalid CIDR '{cidr}' ({exc}). Use e.g. 10.10.20.0/24")
+            return
         gateway = str(net.network_address + 1)
 
         vlan = VLAN(vid=vid, name=name, cidr=cidr, gateway_ip=gateway)
@@ -230,6 +235,9 @@ Actions: allow, deny
         if vid not in self.vlans:
             print(f"Error: VLAN {vid} does not exist")
             return
+        if not any(dev.port == port for dev in self.devices):
+            print(f"Error: Unknown port '{port}'. Run `status` for the port list.")
+            return
 
         vlan = self.vlans[vid]
         if port in vlan.access_ports:
@@ -248,6 +256,10 @@ Actions: allow, deny
                 dev.vlan_name = vlan.name
                 # Use target_ip if set (for predefined devices), otherwise auto-assign
                 if dev.target_ip:
+                    import ipaddress
+                    net = ipaddress.IPv4Network(vlan.cidr, strict=False)
+                    if ipaddress.IPv4Address(dev.target_ip) not in net:
+                        print(f"Warning: {dev.name} {dev.target_ip} is outside {vlan.cidr} ({vlan.name})")
                     dev.ip = dev.target_ip
                 else:
                     import ipaddress
@@ -262,13 +274,13 @@ Actions: allow, deny
         print(f"Assigned port {port} to VLAN {vid} ({vlan.name})")
 
     def cmd_assign_trunk(self, args: List[str]):
-        if len(args) != 2:
+        if len(args) < 2:
             print("Usage: assign_trunk <port> <vlan_ids_comma_separated>")
             return
         port = args[0]
         try:
-            # Accept quoted comma lists from copy-pasted instructions
-            vlan_ids = [int(x.strip().strip('"').strip("'")) for x in args[1].split(",")]
+            # Accept quoted comma lists and spaces after commas from copy-pasted instructions
+            vlan_ids = [int(x.strip().strip('"').strip("'")) for x in " ".join(args[1:]).split(",")]
         except ValueError:
             print("Error: VLAN IDs must be comma-separated integers")
             return
@@ -303,9 +315,10 @@ Actions: allow, deny
         src, dst, proto_str, port_str, action_str = args
         src = src.upper()
         dst = dst.upper()
+        port_str = "any" if port_str.lower() == "any" else port_str
 
         # Validate VLAN names
-        valid_vlans = set(self.vlan_by_name.keys()) | {"INTERNET"}
+        valid_vlans = set(self.vlan_by_name.keys()) | {"INTERNET", "ANY"}
         if src not in valid_vlans:
             print(f"Error: Unknown source VLAN '{src}'. Valid: {', '.join(sorted(valid_vlans))}")
             return
@@ -350,8 +363,8 @@ Actions: allow, deny
 
         # First-match firewall evaluation
         for rule in self.fw_rules:
-            src_match = (rule.src == src_vlan) or (rule.src == "any")
-            dst_match = (rule.dst == dst_vlan) or (rule.dst == "any")
+            src_match = rule.src in (src_vlan, "ANY")
+            dst_match = rule.dst in (dst_vlan, "ANY")
             proto_match = (rule.proto == proto) or (rule.proto == Protocol.ANY)
             port_match = (rule.port == port) or (rule.port == "any")
 
@@ -382,22 +395,31 @@ Actions: allow, deny
         return True, f"Allowed by firewall: {rule_desc}"
 
     def cmd_verify_ping(self, args: List[str]):
-        if len(args) != 2:
-            print("Usage: verify_ping <src_ip> <dst_ip>")
+        if len(args) not in (2, 3, 4):
+            print("Usage: verify_ping <src_ip> <dst_ip> [PASS|FAIL] [CHECK_ID]")
             return
-        src_ip, dst_ip = args
+        src_ip, dst_ip = args[0], args[1]
+        expected = args[2].upper() if len(args) >= 3 else "PASS"
+        if expected not in ("PASS", "FAIL"):
+            print("Error: expected must be PASS or FAIL")
+            return
+        check_id = args[3] if len(args) == 4 else "VERIFY"
         success, reason = self._simulate_connectivity(src_ip, dst_ip, Protocol.ICMP, "any")
         result = "PASS" if success else "FAIL"
-        expected = "PASS"  # We'll determine expected from check_id context
-        self._log(self.phase, f"verify_ping {src_ip} {dst_ip}", "VERIFY", "verify_ping",
+        self._log(self.phase, f"verify_ping {src_ip} {dst_ip} {expected} {check_id}", check_id, "verify_ping",
                   src_ip, dst_ip, "icmp", "any", expected, result, reason)
         print(f"PING {src_ip} → {dst_ip} : {result} ({reason})")
 
     def cmd_verify_port(self, args: List[str]):
-        if len(args) != 3:
-            print("Usage: verify_port <src_ip> <dst_ip> <port>")
+        if len(args) not in (3, 4, 5):
+            print("Usage: verify_port <src_ip> <dst_ip> <port> [PASS|FAIL] [CHECK_ID]")
             return
-        src_ip, dst_ip, port_str = args
+        src_ip, dst_ip, port_str = args[0], args[1], args[2]
+        expected = args[3].upper() if len(args) >= 4 else "PASS"
+        if expected not in ("PASS", "FAIL"):
+            print("Error: expected must be PASS or FAIL")
+            return
+        check_id = args[4] if len(args) == 5 else "VERIFY"
         try:
             port = int(port_str)
         except ValueError:
@@ -405,13 +427,17 @@ Actions: allow, deny
             return
         success, reason = self._simulate_connectivity(src_ip, dst_ip, Protocol.TCP, port_str)
         result = "PASS" if success else "FAIL"
-        expected = "PASS"
-        self._log(self.phase, f"verify_port {src_ip} {dst_ip} {port}", "VERIFY", "verify_port",
+        self._log(self.phase, f"verify_port {src_ip} {dst_ip} {port} {expected} {check_id}", check_id, "verify_port",
                   src_ip, dst_ip, "tcp", port_str, expected, result, reason)
         print(f"PORT {src_ip} → {dst_ip}:{port} : {result} ({reason})")
 
     def cmd_save_log(self):
         filename = "segmentation_log.csv"
+        try:
+            if sum(1 for _ in open(filename)) > 1:
+                print(f"Warning: overwriting existing {filename}")
+        except FileNotFoundError:
+            pass
         with open(filename, "w", newline="") as f:
             writer = csv.writer(f)
             writer.writerow([

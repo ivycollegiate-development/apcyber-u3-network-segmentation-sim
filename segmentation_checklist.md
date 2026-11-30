@@ -40,7 +40,7 @@
 | Email server | eth_email | 30 | `assign_access eth_email 30` |
 | File server | eth_files | 40 | `assign_access eth_files 40` |
 | IoT cameras (10) | eth_cam1–eth_cam10 | 50 | `assign_access eth_cam1 50` ... |
-| Guest Wi-Fi AP | eth_guest_ap | 60 | `assign_access eth_guest_ap 60` |
+| Guest Wi-Fi clients (20) | eth_guest1–eth_guest20 | 60 | `assign_access eth_guest1 60` ... `assign_access eth_guest20 60` |
 | Firewall (LAN side) | eth_fw_lan | (trunk — see Phase 3) | — |
 
 - [ ] Verify: `status` → each access port shows correct VLAN
@@ -52,7 +52,6 @@
 *Firewall and any uplink switches need all VLANs tagged.*
 
 - [ ] `assign_trunk eth_fw_lan "10,20,30,40,50,60"` (firewall LAN interface)
-- [ ] `assign_trunk eth_uplink "10,20,30,40,50,60"` (if simulator has uplink)
 - [ ] Verify: `status` → trunk ports show all 6 VLANs
 
 ---
@@ -109,48 +108,49 @@
 
 ## Phase 6: Verification Testing (10 min)
 
-*Test EVERY check. Use `verify_ping <src_ip> <dst_ip>` and `verify_port <src_ip> <dst_ip> <port>`.*
+*Test EVERY check. Use `verify_ping <src_ip> <dst_ip> [PASS|FAIL] [CHECK_ID]` and `verify_port <src_ip> <dst_ip> <port> [PASS|FAIL] [CHECK_ID]` exactly as written in the tables below.*
 *Use the device IPs listed below — these are the IPs after each device is moved to its VLAN.*
 *Gateway addresses (ending in .1) also work for VLAN sanity checks.*
+*For a DENY test, actual `FAIL` (traffic blocked) is the wanted result; the command records `FAIL` in both the expected and actual columns.*
 
 ### ALLOW tests (expect SUCCESS = PASS)
 
 | Check | Test | Command | Expected |
 |-------|------|---------|----------|
-| FW-001 | DMZ Web → Internet (HTTP) | `verify_port 10.10.30.10 8.8.8.8 80` | PASS (connects) |
-| FW-001 | DMZ Web → Internet (HTTPS) | `verify_port 10.10.30.10 8.8.8.8 443` | PASS |
-| FW-001 | DMZ Email → Internet (SMTP) | `verify_port 10.10.30.11 8.8.8.8 25` | PASS |
-| FW-001 | DMZ Email → Internet (Submission) | `verify_port 10.10.30.11 8.8.8.8 587` | PASS |
-| FW-003 | STAFF → DMZ Web (HTTP) | `verify_port 10.10.20.100 10.10.30.10 80` | PASS |
-| FW-003 | STAFF → DMZ Web (HTTPS) | `verify_port 10.10.20.100 10.10.30.10 443` | PASS |
-| FW-004 | STAFF → File Server (SMB) | `verify_port 10.10.20.100 10.10.40.20 445` | PASS |
-| FW-004 | STAFF → File Server (NFS) | `verify_port 10.10.20.100 10.10.40.20 2049` | PASS |
-| VLAN-001 | Same-VLAN ping (STAFF PC → STAFF PC) | `verify_ping 10.10.20.100 10.10.20.101` | PASS |
-| VLAN-001 | Same-VLAN ping (IoT cam → IoT cam) | `verify_ping 10.10.50.200 10.10.50.201` | PASS |
+| FW-001 | DMZ Web → Internet (HTTP) | `verify_port 10.10.30.10 8.8.8.8 80 PASS FW-001` | PASS (connects) |
+| FW-001 | DMZ Web → Internet (HTTPS) | `verify_port 10.10.30.10 8.8.8.8 443 PASS FW-001` | PASS |
+| FW-001 | DMZ Email → Internet (SMTP) | `verify_port 10.10.30.11 8.8.8.8 25 PASS FW-001` | PASS |
+| FW-001 | DMZ Email → Internet (Submission) | `verify_port 10.10.30.11 8.8.8.8 587 PASS FW-001` | PASS |
+| FW-003 | STAFF → DMZ Web (HTTP) | `verify_port 10.10.20.100 10.10.30.10 80 PASS FW-003` | PASS |
+| FW-003 | STAFF → DMZ Web (HTTPS) | `verify_port 10.10.20.100 10.10.30.10 443 PASS FW-003` | PASS |
+| FW-004 | STAFF → File Server (SMB) | `verify_port 10.10.20.100 10.10.40.20 445 PASS FW-004` | PASS |
+| FW-004 | STAFF → File Server (NFS) | `verify_port 10.10.20.100 10.10.40.20 2049 PASS FW-004` | PASS |
+| VLAN-001 | Same-VLAN ping (STAFF PC → STAFF PC) | `verify_ping 10.10.20.100 10.10.20.101 PASS VLAN-001` | PASS |
+| VLAN-001 | Same-VLAN ping (IoT cam → IoT cam) | `verify_ping 10.10.50.200 10.10.50.201 PASS VLAN-001` | PASS |
 
 ### DENY tests (expect FAILURE = PASS — traffic blocked)
 
 | Check | Test | Command | Expected |
 |-------|------|---------|----------|
-| FW-002 | DMZ Web → File Server | `verify_port 10.10.30.10 10.10.40.20 445` | FAIL (blocked) |
-| FW-002 | DMZ Web → Staff PC | `verify_ping 10.10.30.10 10.10.20.100` | FAIL |
-| FW-002 | DMZ Web → IoT Cam | `verify_ping 10.10.30.10 10.10.50.200` | FAIL |
-| FW-002 | DMZ Web → Guest | `verify_ping 10.10.30.10 10.10.60.150` | FAIL |
-| FW-005 | STAFF → IoT Cam | `verify_ping 10.10.20.100 10.10.50.200` | FAIL |
-| FW-006 | Guest → Staff PC | `verify_ping 10.10.60.150 10.10.20.100` | FAIL |
-| FW-006 | Guest → DMZ Web | `verify_ping 10.10.60.150 10.10.30.10` | FAIL |
-| FW-006 | Guest → File Server | `verify_port 10.10.60.150 10.10.40.20 445` | FAIL |
-| FW-006 | Guest → IoT Cam | `verify_ping 10.10.60.150 10.10.50.200` | FAIL |
-| **FW-007** | **IoT Cam → Internet** | `verify_port 10.10.50.200 8.8.8.8 53` | **FAIL (CRITICAL — CISA FIX)** |
-| FW-008 | MGMT → Staff | `verify_ping 10.10.10.1 10.10.20.100` | FAIL |
-| FW-008 | MGMT → DMZ | `verify_ping 10.10.10.1 10.10.30.10` | FAIL |
+| FW-002 | DMZ Web → File Server | `verify_port 10.10.30.10 10.10.40.20 445 FAIL FW-002` | FAIL (blocked) |
+| FW-002 | DMZ Web → Staff PC | `verify_ping 10.10.30.10 10.10.20.100 FAIL FW-002` | FAIL |
+| FW-002 | DMZ Web → IoT Cam | `verify_ping 10.10.30.10 10.10.50.200 FAIL FW-002` | FAIL |
+| FW-002 | DMZ Web → Guest | `verify_ping 10.10.30.10 10.10.60.150 FAIL FW-002` | FAIL |
+| FW-005 | STAFF → IoT Cam | `verify_ping 10.10.20.100 10.10.50.200 FAIL FW-005` | FAIL |
+| FW-006 | Guest → Staff PC | `verify_ping 10.10.60.150 10.10.20.100 FAIL FW-006` | FAIL |
+| FW-006 | Guest → DMZ Web | `verify_ping 10.10.60.150 10.10.30.10 FAIL FW-006` | FAIL |
+| FW-006 | Guest → File Server | `verify_port 10.10.60.150 10.10.40.20 445 FAIL FW-006` | FAIL |
+| FW-006 | Guest → IoT Cam | `verify_ping 10.10.60.150 10.10.50.200 FAIL FW-006` | FAIL |
+| **FW-007** | **IoT Cam → Internet** | `verify_port 10.10.50.200 8.8.8.8 53 FAIL FW-007` | **FAIL (CRITICAL — CISA FIX)** |
+| FW-008 | MGMT → Staff | `verify_ping 10.10.10.1 10.10.20.100 FAIL FW-008` | FAIL |
+| FW-008 | MGMT → DMZ | `verify_ping 10.10.10.1 10.10.30.10 FAIL FW-008` | FAIL |
 
 ### Routing / VLAN sanity tests
 
 | Check | Test | Command | Expected |
 |-------|------|---------|----------|
-| ROUTE-001 | STAFF gateway reachable | `verify_ping 10.10.20.100 10.10.20.1` | PASS |
-| ROUTE-001 | DMZ gateway reachable | `verify_ping 10.10.30.10 10.10.30.1` | PASS |
+| ROUTE-001 | STAFF gateway reachable | `verify_ping 10.10.20.100 10.10.20.1 PASS ROUTE-001` | PASS |
+| ROUTE-001 | DMZ gateway reachable | `verify_ping 10.10.30.10 10.10.30.1 PASS ROUTE-001` | PASS |
 | VLAN-002 | Staff PC in VLAN 20 | `status` shows eth1–eth20 in VLAN 20 | PASS |
 | VLAN-002 | IoT cams in VLAN 50 | `status` shows eth_cam1–10 in VLAN 50 | PASS |
 | VLAN-003 | Firewall trunk has all VLANs | `status` shows eth_fw_lan trunk: 10,20,30,40,50,60 | PASS |
@@ -184,7 +184,7 @@
 
 ---
 
-## Time Budget (45 min class)
+## Time Budget (~47 min; trim to 45 if needed)
 
 | Phase | Time |
 |-------|------|

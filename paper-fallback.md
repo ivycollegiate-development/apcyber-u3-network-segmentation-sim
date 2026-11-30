@@ -166,6 +166,7 @@ Write a **one-paragraph engineer summary** (3–5 sentences) covering:
 3. The one rule that was hardest to get right: _________________________________
 4. The misconfiguration you caught: ___________________________________________
 5. Why FW-007 is the CISA water-system fix in one sentence: ____________________
+6. Business impact if it had shipped that way: ___________________________________
 
 **Your summary:**
 ______________________________________________________________________________
@@ -177,32 +178,46 @@ ______________________________________________________________________________
 
 ## Part 4B: Deliverable — CSV Export (5 min)
 
-The simulator produces `segmentation_log.csv` with this header. Copy the header below and fill in your 28 test rows (one per check above) so your deliverable matches the digital lab format exactly.
+The simulator produces `segmentation_log.csv` with this header. Copy the header below and fill in your 24 verification rows (the 24 commands in the checklist; 3 more `status` checks are recorded in your notes) so your deliverable matches the digital lab format exactly.
 
 **CSV Header:**
 ```csv
-check_id,test_name,src_ip,dst_ip,protocol,port,expected_result,actual_result,pass_fail,timestamp,notes
+timestamp,phase,command,check_id,test_type,source,destination,protocol,port,expected,actual,notes
 ```
 
 **Example row for FW-001 (DMZ Web → Internet TCP/80):**
 ```csv
-FW-001,DMZ Web → Internet TCP 80,10.10.30.10,8.8.8.8,TCP,80,ALLOW,ALLOW,PASS,2026-11-27T10:15:00Z,"Public web access required"
+2026-11-30 13:15:00,phase6,verify_port 10.10.30.10 8.8.8.8 80 PASS FW-001,FW-001,verify_port,10.10.30.10,8.8.8.8,tcp,80,PASS,PASS,Public web access required
 ```
 
-**Your 28 rows (fill in below or on separate sheet):**
+**Your 24 rows (fill in below or on separate sheet):**
 
-| check_id | test_name | src_ip | dst_ip | protocol | port | expected_result | actual_result | pass_fail | timestamp | notes |
-|----------|-----------|--------|--------|----------|------|-----------------|---------------|-----------|-----------|-------|
-| | | | | | | | | | | |
-| | | | | | | | | | | |
-| | | | | | | | | | | |
-| | | | | | | | | | | |
-| | | | | | | | | | | |
-| | | | | | | | | | | |
-| | | | | | | | | | | |
-| | | | | | | | | | | |
-| | | | | | | | | | | |
-| | | | | | | | | | | |
+| timestamp | phase | command | check_id | test_type | source | destination | protocol | port | expected | actual | notes |
+|-----------|-------|---------|----------|-----------|--------|-------------|----------|------|----------|--------|-------|
+| | | | | | | | | | | | |
+| | | | | | | | | | | | |
+| | | | | | | | | | | | |
+| | | | | | | | | | | | |
+| | | | | | | | | | | | |
+| | | | | | | | | | | | |
+| | | | | | | | | | | | |
+| | | | | | | | | | | | |
+| | | | | | | | | | | | |
+| | | | | | | | | | | | |
+| | | | | | | | | | | | |
+| | | | | | | | | | | | |
+| | | | | | | | | | | | |
+| | | | | | | | | | | | |
+| | | | | | | | | | | | |
+| | | | | | | | | | | | |
+| | | | | | | | | | | | |
+| | | | | | | | | | | | |
+| | | | | | | | | | | | |
+| | | | | | | | | | | | |
+| | | | | | | | | | | | |
+| | | | | | | | | | | | |
+| | | | | | | | | | | | |
+| | | | | | | | | | | | |
 
 ---
 
@@ -223,30 +238,13 @@ FW-001,DMZ Web → Internet TCP 80,10.10.30.10,8.8.8.8,TCP,80,ALLOW,ALLOW,PASS,2
 
 ---
 
-## Teacher Key — Paper Fallback
-
-### Part 2 Question Answer
-Rule 18 must be explicit because **implicit deny only applies after all rules are evaluated**. If a broader ALLOW rule exists earlier (e.g., `STAFF → INTERNET ALLOW` and IoT is accidentally in STAFF VLAN), the implicit deny never triggers. Explicit DENY at the correct priority guarantees the block regardless of rule order changes.
-
-### Part 3 Misconfiguration
-- **Failed Check:** FW-007
-- **Result:** IoT camera (10.10.50.200) → Internet (8.8.8.8) TCP/53 = **Connected** (should be Blocked)
-- **Root Cause:** Missing firewall rule `fw_rule IOT INTERNET any any deny` (Rule 18 not added)
-- **Fix Command:** `fw_rule IOT INTERNET any any deny`
-- **Criticality:** This is the **exact CISA fix** from the Aug 2026 water-system hack — internet-connected OT/IoT devices were the attack vector. Blocking IoT → Internet prevents command-and-control, firmware update hijacking, and data exfiltration from cameras/sensors.
-
-### Part 4 Sample Summary
-> "Ran 28 verification tests: 27 PASS, 1 FAIL. The hardest rule was FW-007 (IOT → INTERNET DENY) because it's easy to forget in a long rule list and the simulator's implicit deny doesn't protect against misordered rules. I caught that the IoT → Internet rule was missing entirely — the camera could reach 8.8.8.8 on port 53. Added `fw_rule IOT INTERNET any any deny` and retested: BLOCKED. This rule is the direct implementation of the CISA fix for the Iran-linked water-system hacks: unplug OT/IoT from the internet."
-
----
-
 ## Submission Checklist
 
 - [ ] Part 1: Network diagram drawn
 - [ ] Part 2: Firewall rule table complete + question answered
 - [ ] Part 3: Misconfiguration identified (FW-007) + fix command written
-- [ ] Part 4: Engineer summary written (3–5 sentences)
-- [ ] Part 4B: CSV export table filled (28 rows)
+- [ ] Part 4: Engineer summary written (3–5 sentences, includes business impact)
+- [ ] Part 4B: CSV export table filled (24 rows)
 - [ ] Part 5: Vocab definitions filled
 - [ ] Name and date on paper
 - [ ] Submitted to teacher / photo uploaded to Classroom
