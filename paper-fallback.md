@@ -1,5 +1,5 @@
 # U3 L10: Network Segmentation Sim — Paper Fallback
-**Unit 3: Securing Networks** | **Period 10 (Fri Nov 27)** | **PAPER DAY (if Codespaces/Chromebooks fail)**
+**Unit 3: Securing Networks** | **Period 10 (Fri Nov 27)** | **PAPER DAY (if the VPS is unavailable)**
 
 ---
 

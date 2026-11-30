@@ -4,11 +4,11 @@
 
 ---
 
-## Phase 0: Setup (2 min)
+## Phase 0: Setup (3 min)
 
-- [ ] Fork repo → your GitHub account
-- [ ] Open in Codespaces (green "Code" → "Codespaces" → "Create codespace on main")
-- [ ] Wait for container to start (Python 3.11, no extra deps needed)
+- [ ] Open your VPS workspace: `https://vscode.ivycollegiate.org/<your-username>/`
+- [ ] In the Explorer, open the folder `apcyber-u3-network-segmentation-sim` (already cloned for you)
+- [ ] In the VS Code terminal: `git pull` (gets the latest files)
 - [ ] Terminal: `python3 seg_sim.py` → type `help` to see commands
 - [ ] Type `status` — confirm **flat network** (all devices in 10.10.10.0/24, no VLANs)
 
@@ -95,8 +95,8 @@
 | 15 | GUEST | DMZ | any | any | deny | FW-006 |
 | 16 | GUEST | SERVERS | any | any | deny | FW-006 |
 | 17 | GUEST | IOT | any | any | deny | FW-006 |
-|| 18 | **IOT** | **INTERNET** | **any** | **any** | **deny** | **⚠️ FW-007** ||
-|| 19 | MGMT | STAFF | any | any | deny | FW-008 ||
+| 18 | **IOT** | **INTERNET** | **any** | **any** | **deny** | **⚠️ FW-007** |
+| 19 | MGMT | STAFF | any | any | deny | FW-008 |
 | 20 | MGMT | DMZ | any | any | deny | FW-008 |
 | 21 | MGMT | SERVERS | any | any | deny | FW-008 |
 | 22 | MGMT | IOT | any | any | deny | FW-008 |
@@ -110,8 +110,8 @@
 ## Phase 6: Verification Testing (10 min)
 
 *Test EVERY check. Use `verify_ping <src_ip> <dst_ip>` and `verify_port <src_ip> <dst_ip> <port>`.*
-*Source IPs are the gateway IPs of each VLAN (e.g., STAFF gateway = 10.10.20.1).*
-*Destination IPs are the actual device IPs in target VLAN.*
+*Use the device IPs listed below — these are the IPs after each device is moved to its VLAN.*
+*Gateway addresses (ending in .1) also work for VLAN sanity checks.*
 
 ### ALLOW tests (expect SUCCESS = PASS)
 
@@ -165,20 +165,22 @@
 - [ ] **Annotate every row:** PASS or FAIL + one-sentence justification
   - Example PASS: "PASS — FW rule 1 allows DMZ→Internet TCP/80 as designed"
   - Example FAIL: "FAIL — FW rule 18 missing; added `fw_rule IOT INTERNET any any deny` and retested"
-- [ ] Write **Engineer Summary** (commit message or `ENGINEER_SUMMARY.md`):
+- [ ] Write **Engineer Summary** in `ENGINEER_SUMMARY.md`:
   - Total verifications: ___
   - PASS: ___ | FAIL: ___
   - Hardest rule: ________________________________________ (why?)
-  - Misconfiguration caught: ______________________________ (Check ID + fix)
+  - **One misconfiguration you caught, by Check ID** + the exact fix: ______________________________
+  - **Business impact** — what would have gone wrong if it shipped? ______________________________
 
 ---
 
 ## Phase 8: Submit (2 min)
 
-- [ ] `git add segmentation_log.csv ENGINEER_SUMMARY.md`
-- [ ] `git commit -m "U3 L10: Segmentation complete — X PASS, Y FAIL. Hardest: FW-007 (IoT internet block). Caught: FW-007 missing initially."`
-- [ ] `git push`
-- [ ] Submit via GitHub Classroom (link in Classroom)
+- [ ] In the VPS terminal: `git add segmentation_log.csv ENGINEER_SUMMARY.md`
+- [ ] Commit: `git commit -m "U3 L10: Segmentation complete — X PASS, Y FAIL. Hardest: FW-007. Caught: FW-007 missing initially."`
+- [ ] `git push` (local repo only — no Pull Request needed)
+- [ ] Download `segmentation_log.csv` and `ENGINEER_SUMMARY.md` from the VPS file explorer
+- [ ] Attach **both files** to the U3 L10 assignment in Google Classroom and turn in
 
 ---
 
@@ -191,7 +193,7 @@
 | 2: Access Ports | 5 min |
 | 3: Trunk Ports | 3 min |
 | 4: Routing | 2 min |
-| 5: **Core 12 Firewall Rules** | 12 min |
+| 5: **All 24 Firewall Rules** | 12 min |
 | 6: Verification | 10 min |
 | 7: Save & Annotate | 5 min |
 | 8: Submit | 2 min |
@@ -209,4 +211,4 @@
 | IoT → Internet not tested | FW-007 missed | **Always test FW-007 explicitly** — it's the **CISA water-system fix** (IoT must not reach Internet) |
 | Trunk missing VLAN 10 (MGMT) | Firewall can't reach mgmt interface | Include 10 in trunk VLAN list |
 | Verification log not saved | Empty CSV | Must run `save_log` before `exit` |
-| Notes column empty | Auto-grade fails | Fill every row before commit |
+| Notes column empty | Teacher check fails | Fill every row before submit |

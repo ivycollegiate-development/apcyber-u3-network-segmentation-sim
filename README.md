@@ -31,9 +31,9 @@ You are a network security engineer for **ICA Taiwan — Tan Tzu Campus**. The c
 
 ## Your Job
 
-1. **Fork** this repo to your account.
-2. Open in VS Code — Codespaces from the repo page, or on the class server at `vscode.ivycollegiate.org` (school account). `git pull` first, always.
-3. Review the **segmentation checklist** (`segmentation_checklist.md`) — it defines every required step.
+1. Open your class VPS workspace at `https://vscode.ivycollegiate.org/<your-username>/`.
+2. In the Explorer, open the folder `apcyber-u3-network-segmentation-sim` (already cloned for you). In the terminal, run `git pull` first, always.
+3. Review the segmentation checklist (`segmentation_checklist.md`) — it defines every required step.
 4. Run the simulator in the **terminal panel**:
 
    ```bash
@@ -50,8 +50,8 @@ You are a network security engineer for **ICA Taiwan — Tan Tzu Campus**. The c
 6. After each step, run **verification commands** (ping, traceroute, port scan) to prove the segmentation works.
 7. The simulator logs every command and verification result to **`segmentation_log.csv`** — your graded deliverable.
 8. **Read your own output.** Annotate each verification with PASS/FAIL and notes in the `notes` column.
-9. Commit `segmentation_log.csv`. Then write your **engineer notes** explaining any failures and how you fixed them.
-10. Commit again with your annotated log.
+9. Commit `segmentation_log.csv`. Then write your **engineer notes** in `ENGINEER_SUMMARY.md` explaining any failures and how you fixed them.
+10. Commit again, then download both files from the VPS and attach them to the assignment in Google Classroom.
 
 ## The Simulator Commands
 
@@ -101,21 +101,34 @@ python3 seg_sim.py
 ## What You Hand In
 
 1. **`segmentation_log.csv`** — committed, with your `notes` column filled in for every verification row.
-2. **A one-paragraph engineer summary** (in commit message or `ENGINEER_SUMMARY.md`):
+2. **`ENGINEER_SUMMARY.md`** — your one-paragraph engineer summary:
    - How many verification tests total?
    - How many PASS / FAIL?
    - **The one rule that was hardest to get right** — and why.
-3. **A specific misconfiguration you caught**, named by Check ID, with one sentence on what was wrong and how you fixed it.
+   - **One specific misconfiguration you caught, named by Check ID**, with one sentence on what was wrong and how you fixed it.
+   - **Business impact** — what would have gone wrong if it had shipped that way?
 
-## The Gate (Auto-Grading)
+---
 
-The GitHub Action will verify:
+## How It Is Checked
 
-- `segmentation_log.csv` exists and is committed.
-- It contains all verification columns + `notes`.
-- Every verification row has PASS/FAIL in `notes`.
-- At least 10 verification rows (covers all checks above).
-- You named a specific misconfiguration you caught.
+There is **no autograder** for this lab. Your teacher reads the log and summary and checks that:
+
+- `segmentation_log.csv` exists, with all verification rows and your `notes` filled in.
+- DENY tests that were correctly blocked are annotated PASS; ALLOW tests that succeeded are annotated PASS.
+- At least 10 verification rows cover the checks above.
+- You named a specific misconfiguration by Check ID, explained the fix, and stated the business impact.
+
+---
+
+## Related Documents (Google Drive)
+
+- [Network Segmentation Sim — README](https://docs.google.com/document/d/18MOh6WpHz3XdZ5gh_ggSGiFKHH10k5IGcf3Ul1Iiz_o/edit)
+- [Segmentation Checklist](https://docs.google.com/document/d/1nUA9xheCemD7iUXNuCIg4japxD6Ryd7KjWTp66wE6os/edit)
+- [Paper Fallback Worksheet](https://docs.google.com/document/d/1pMwP26GASAeKxb-ZX9OLwVABVf2WzpRP4ZPEbdnww4Q/edit)
+- [Pre-Lab Worksheet](https://docs.google.com/document/d/1wpsfgA_TqoLIv8iGmq0Jn-LKOBBIvJ81bdodoPZps-k/edit)
+
+The Google Drive versions are reference copies. The repo on your VPS is authoritative.
 
 ---
 
@@ -126,12 +139,12 @@ The GitHub Action will verify:
 | `seg_sim.py` | The network simulator. Read it. Do not edit it. |
 | `segmentation_checklist.md` | Step-by-step checklist. Read before running. |
 | `segmentation_log.csv` | **Your output.** Created when you run `save_log` in the simulator. You edit this. |
-| `ENGINEER_SUMMARY.md` | Optional — your summary if not in commit message. |
-| `paper-fallback.md` | **Offline equivalent** — worksheet version if Codespaces/Chromebooks fail. |
+| `ENGINEER_SUMMARY.md` | **Your deliverable** — misconfiguration by Check ID, fix, and business impact. |
+| `paper-fallback.md` | **Offline equivalent** — worksheet version if the VPS is unavailable. |
 
 ---
 
-## Paper Fallback (If Codespaces Fails)
+## Paper Fallback (If the VPS Is Unavailable)
 
 See `paper-fallback.md` for the complete worksheet version. You will:
 - Draw the network diagram with VLANs and firewall rules

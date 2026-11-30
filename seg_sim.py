@@ -95,10 +95,27 @@ class NetworkSimulator:
             Device("web_server", "10.10.10.10", "FLAT", "eth_web", "10.10.30.10"),
             Device("email_server", "10.10.10.11", "FLAT", "eth_email", "10.10.30.11"),
             Device("file_server", "10.10.10.20", "FLAT", "eth_files", "10.10.40.20"),
-            *[Device(f"pc{i}", f"10.10.10.{100+i}", "FLAT", f"eth{i}", f"10.10.20.{100+i}") for i in range(1, 21)],
-            *[Device(f"cam{i}", f"10.10.10.{200+i}", "FLAT", f"eth_cam{i}", f"10.10.50.{200+i}") for i in range(1, 11)],
-            *[Device(f"guest{i}", f"10.10.10.{150+i}", "FLAT", f"eth_guest{i}", f"10.10.60.{150+i}") for i in range(1, 21)],
+            *[Device(f"pc{i}", f"10.10.10.{100+i}", "FLAT", f"eth{i}", f"10.10.20.{99+i}") for i in range(1, 21)],
+            *[Device(f"cam{i}", f"10.10.10.{200+i}", "FLAT", f"eth_cam{i}", f"10.10.50.{199+i}") for i in range(1, 11)],
+            *[Device(f"guest{i}", f"10.10.10.{150+i}", "FLAT", f"eth_guest{i}", f"10.10.60.{149+i}") for i in range(1, 21)],
         ]
+
+    def _ip_to_vlan(self, ip: str) -> Optional[str]:
+        """Resolve an IP to a VLAN name by device, VLAN CIDR (gateways included), or Internet."""
+        if ip.startswith("8.8.8.") or ip.startswith("1.1.1."):
+            return "INTERNET"
+        for dev in self.devices:
+            if dev.ip == ip:
+                return dev.vlan_name
+        import ipaddress
+        try:
+            addr = ipaddress.IPv4Address(ip)
+            for vlan in self.vlans.values():
+                if addr in ipaddress.IPv4Network(vlan.cidr, strict=False):
+                    return vlan.name
+        except ValueError:
+            pass
+        return None
 
     def _log(self, phase: str, command: str, check_id: str, test_type: str,
              source: str, destination: str, protocol: str, port: str,
@@ -201,6 +218,9 @@ Actions: allow, deny
             print("Usage: assign_access <port> <vlan_id>")
             return
         port = args[0]
+        # eth_mgmt is the documented alias for the core switch's management port
+        if port == "eth_mgmt":
+            port = "eth0"
         try:
             vid = int(args[1])
         except ValueError:
@@ -247,7 +267,8 @@ Actions: allow, deny
             return
         port = args[0]
         try:
-            vlan_ids = [int(x.strip()) for x in args[1].split(",")]
+            # Accept quoted comma lists from copy-pasted instructions
+            vlan_ids = [int(x.strip().strip('"').strip("'")) for x in args[1].split(",")]
         except ValueError:
             print("Error: VLAN IDs must be comma-separated integers")
             return
@@ -321,19 +342,8 @@ Actions: allow, deny
 
     def _check_firewall(self, src_ip: str, dst_ip: str, proto: Protocol, port: str) -> Tuple[bool, str]:
         """Check if traffic is allowed by firewall. Returns (allowed, matched_rule_description)."""
-        # Find source and destination VLANs
-        src_vlan = None
-        dst_vlan = None
-        for dev in self.devices:
-            if dev.ip == src_ip:
-                src_vlan = dev.vlan_name
-            if dev.ip == dst_ip:
-                dst_vlan = dev.vlan_name
-        # Check if dst is Internet (simulated as 8.8.8.8 or similar)
-        if dst_ip.startswith("8.8.8.") or dst_ip.startswith("1.1.1."):
-            dst_vlan = "INTERNET"
-        if src_ip.startswith("8.8.8.") or src_ip.startswith("1.1.1."):
-            src_vlan = "INTERNET"
+        src_vlan = self._ip_to_vlan(src_ip)
+        dst_vlan = self._ip_to_vlan(dst_ip)
 
         if not src_vlan or not dst_vlan:
             return False, "Unknown VLAN for source or destination"
@@ -355,18 +365,8 @@ Actions: allow, deny
 
     def _simulate_connectivity(self, src_ip: str, dst_ip: str, proto: Protocol, port: str) -> Tuple[bool, str]:
         """Simulate connectivity check. Returns (success, reason)."""
-        # Same VLAN = always allowed (Layer 2)
-        src_vlan = None
-        dst_vlan = None
-        for dev in self.devices:
-            if dev.ip == src_ip:
-                src_vlan = dev.vlan_name
-            if dev.ip == dst_ip:
-                dst_vlan = dev.vlan_name
-        if dst_ip.startswith("8.8.8.") or dst_ip.startswith("1.1.1."):
-            dst_vlan = "INTERNET"
-        if src_ip.startswith("8.8.8.") or src_ip.startswith("1.1.1."):
-            src_vlan = "INTERNET"
+        src_vlan = self._ip_to_vlan(src_ip)
+        dst_vlan = self._ip_to_vlan(dst_ip)
 
         if src_vlan and dst_vlan and src_vlan == dst_vlan and src_vlan != "INTERNET":
             return True, "Same VLAN (Layer 2)"
