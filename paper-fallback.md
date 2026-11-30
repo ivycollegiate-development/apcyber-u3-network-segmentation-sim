@@ -1,5 +1,5 @@
 # U3 L10: Network Segmentation Sim — Paper Fallback
-**Unit 3: Securing Networks** | **Period 10 (Fri Nov 27)** | **PAPER DAY (if the VPS is unavailable)**
+**Unit 3: Securing Networks** | **Period 10 (Mon Nov 30)** | **PAPER DAY (if the VPS is unavailable)**
 
 ---
 
